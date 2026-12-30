@@ -11,9 +11,6 @@ on:
   # Make a release whenever we're told to by another workflow.
   workflow_call:
     secrets:
-      NUGET_API_KEY:
-        description: "API key for Nuget"
-        required: true
       GH_BASIC:
         description: "Personal access token (PAT) for GitHub"
         required: true
@@ -28,6 +25,9 @@ jobs:
   release:
     name: "📦 Release"
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: true
       DOTNET_NOLOGO: true
@@ -91,8 +91,14 @@ jobs:
           gh release create --title "v$version" --generate-notes "$version" \
             "${{ steps.package-path.outputs.package }}"
 
+      - name: 🔑 Log in to Nuget
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: joannabanana
+
       - name: 🛜 Publish to Nuget
         run: |
           dotnet nuget push "${{ steps.package-path.outputs.package }}" \
-            --api-key "${{ secrets.NUGET_API_KEY }}" \
+            --api-key "${{ steps.nuget-login.outputs.NUGET_API_KEY }}" \
             --source "https://api.nuget.org/v3/index.json" --skip-duplicate
